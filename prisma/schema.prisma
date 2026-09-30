@@ -1,0 +1,171 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model Wallet {
+  id             String   @id @default(uuid())
+  installationId String   @default("default-installation")
+  name           String
+  type           String   // CASH, BANK, EWALLET, OTHER
+  openingBalance Int      @default(0) // IDR integer
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  version        Int      @default(1)
+  isDeleted      Boolean  @default(false)
+
+  @@index([installationId])
+}
+
+model Category {
+  id             String   @id @default(uuid())
+  installationId String   @default("default-installation")
+  name           String
+  type           String   // INCOME, EXPENSE
+  icon           String?
+  color          String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  version        Int      @default(1)
+  isDeleted      Boolean  @default(false)
+
+  @@index([installationId])
+}
+
+model Transaction {
+  id              String   @id @default(uuid())
+  installationId  String   @default("default-installation")
+  walletId        String
+  categoryId      String?
+  type            String   // INCOME, EXPENSE
+  amount          Int      // positive IDR integer
+  transactionDate String   // YYYY-MM-DD
+  note            String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  version         Int      @default(1)
+  isDeleted       Boolean  @default(false)
+
+  @@index([installationId, transactionDate])
+  @@index([walletId])
+  @@index([categoryId])
+}
+
+model Transfer {
+  id                  String   @id @default(uuid())
+  installationId      String   @default("default-installation")
+  sourceWalletId      String
+  destinationWalletId String
+  amount              Int      // positive IDR integer
+  transferDate        String   // YYYY-MM-DD
+  note                String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  version             Int      @default(1)
+  isDeleted           Boolean  @default(false)
+
+  @@index([installationId, transferDate])
+  @@index([sourceWalletId])
+  @@index([destinationWalletId])
+}
+
+model Budget {
+  id             String   @id @default(uuid())
+  installationId String   @default("default-installation")
+  categoryId     String
+  month          Int
+  year           Int
+  amount         Int      // positive IDR integer
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  version        Int      @default(1)
+  isDeleted      Boolean  @default(false)
+
+  @@unique([installationId, categoryId, month, year])
+  @@index([installationId, month, year])
+}
+
+model DebtReceivable {
+  id                String   @id @default(uuid())
+  installationId    String   @default("default-installation")
+  type              String   // DEBT, RECEIVABLE
+  personName        String
+  description       String?
+  originalAmount    Int      // positive IDR integer
+  outstandingAmount Int      // IDR integer
+  dueDate           String?  // YYYY-MM-DD
+  status            String   @default("OPEN") // OPEN, PARTIAL, PAID, CANCELLED
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  version           Int      @default(1)
+  isDeleted         Boolean  @default(false)
+
+  @@index([installationId])
+}
+
+model DebtReceivablePayment {
+  id             String   @id @default(uuid())
+  installationId String   @default("default-installation")
+  itemId         String
+  walletId       String
+  amount         Int      // positive IDR integer
+  paymentDate    String   // YYYY-MM-DD
+  note           String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  version        Int      @default(1)
+  isDeleted      Boolean  @default(false)
+
+  @@index([installationId])
+  @@index([itemId])
+}
+
+model SavingsGoal {
+  id             String   @id @default(uuid())
+  installationId String   @default("default-installation")
+  name           String
+  targetAmount   Int      // positive IDR integer
+  currentAmount  Int      @default(0)
+  deadline       String?  // YYYY-MM-DD
+  status         String   @default("ACTIVE") // ACTIVE, COMPLETED, PAUSED, CANCELLED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  version        Int      @default(1)
+  isDeleted      Boolean  @default(false)
+
+  @@index([installationId])
+}
+
+model SavingsGoalContribution {
+  id               String   @id @default(uuid())
+  installationId   String   @default("default-installation")
+  goalId           String
+  walletId         String
+  amount           Int      // positive IDR integer
+  contributionDate String   // YYYY-MM-DD
+  note             String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  version          Int      @default(1)
+  isDeleted        Boolean  @default(false)
+
+  @@index([installationId])
+  @@index([goalId])
+}
+
+model SyncOperation {
+  id             String   @id // Client operation_id UUID
+  installationId String
+  entityType     String
+  entityId       String
+  operation      String   // CREATE, UPDATE, DELETE
+  createdAt      DateTime @default(now())
+
+  @@index([installationId])
+}
