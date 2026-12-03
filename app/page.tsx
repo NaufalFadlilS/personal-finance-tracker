@@ -11,11 +11,11 @@ import { OverviewCards } from "@/components/dashboard/OverviewCards";
 import { CashFlowChart } from "@/components/dashboard/CashFlowChart";
 import { WalletsWidget } from "@/components/dashboard/WalletsWidget";
 import { BudgetProgressWidget } from "@/components/dashboard/BudgetProgressWidget";
-import { SavingsGoalWidget } from "@/components/dashboard/SavingsGoalWidget";
-import { DebtWidget } from "@/components/dashboard/DebtWidget";
+import { CategoryBreakdownWidget } from "@/components/dashboard/CategoryBreakdownWidget";
 import { RecentTransactionsWidget } from "@/components/dashboard/RecentTransactionsWidget";
 import { AddTransactionModal } from "@/components/transactions/AddTransactionModal";
-import { Plus, ArrowLeftRight, TrendingDown, TrendingUp } from "lucide-react";
+import { DebtWidget } from "@/components/dashboard/DebtWidget";
+import { SavingsGoalWidget } from "@/components/dashboard/SavingsGoalWidget";
 
 export default function DashboardPage() {
   const {
@@ -31,6 +31,7 @@ export default function DashboardPage() {
   } = useFinance();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalDefaultType, setModalDefaultType] = useState<"EXPENSE" | "INCOME" | "TRANSFER">("EXPENSE");
 
   const today = getTodayDateString();
   const { month, year } = getCurrentMonthAndYear();
@@ -60,33 +61,14 @@ export default function DashboardPage() {
   );
   const todaySummary = calculateFinancialSummary(todayTransactions);
 
+  const handleOpenAddModal = (type: "EXPENSE" | "INCOME" | "TRANSFER" = "EXPENSE") => {
+    setModalDefaultType(type);
+    setIsModalOpen(true);
+  };
+
   return (
     <div className="space-y-6">
-      {/* Top Welcome / Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-            Ringkasan Keuangan
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Pantau arus kas, alokasi dompet, dan target finansial Anda secara real-time.
-          </p>
-        </div>
-
-        {/* Quick action buttons */}
-        <div className="flex items-center gap-2">
-          <button
-            id="btn-quick-add-transaction"
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-md shadow-sky-500/20 active:scale-95 transition-all"
-          >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
-            <span>Catat Transaksi</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Overview Metric Cards */}
+      {/* 1. Primary Balance Block with Greeting and Quick Actions (DESIGN.md Section 10 & 11) */}
       <OverviewCards
         totalBalance={totalBalance}
         monthIncome={monthSummary.income}
@@ -95,47 +77,62 @@ export default function DashboardPage() {
         todayIncome={todaySummary.income}
         todayExpense={todaySummary.expense}
         todayNet={todaySummary.netCashFlow}
+        onOpenAddModal={handleOpenAddModal}
       />
 
-      {/* Cash Flow Chart */}
-      <CashFlowChart transactions={transactions} />
-
-      {/* Grid: Wallets & Budgets */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <WalletsWidget
-          wallets={wallets}
-          transactions={transactions}
-          transfers={transfers}
-          savingsContributions={savingsContributions}
-          debtPayments={debtPayments.map((p) => {
-            const parent = debts.find((d) => d.id === p.itemId);
-            return { payment: p, debtType: (parent?.type || "DEBT") as "DEBT" | "RECEIVABLE" };
-          })}
-        />
-        <BudgetProgressWidget
-          budgets={budgets}
-          transactions={monthTransactions}
-          categories={categories}
-        />
+      {/* 2. Grid: Cash Flow Trend (Left) & Wallets (Right) (DESIGN.md Section 10) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7">
+          <CashFlowChart transactions={transactions} />
+        </div>
+        <div className="lg:col-span-5">
+          <WalletsWidget
+            wallets={wallets}
+            transactions={transactions}
+            transfers={transfers}
+            savingsContributions={savingsContributions}
+            debtPayments={debtPayments.map((p) => {
+              const parent = debts.find((d) => d.id === p.itemId);
+              return { payment: p, debtType: (parent?.type || "DEBT") as "DEBT" | "RECEIVABLE" };
+            })}
+          />
+        </div>
       </div>
 
-      {/* Grid: Savings Goals & Debt/Receivables */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <SavingsGoalWidget goals={savingsGoals} contributions={savingsContributions} />
-        <DebtWidget items={debts} payments={debtPayments} />
-      </div>
-
-      {/* Recent Transactions Table / List */}
+      {/* 3. Full-width Recent Transactions Ledger (DESIGN.md Section 10 & 12) */}
       <RecentTransactionsWidget
         transactions={transactions}
         transfers={transfers}
         categories={categories}
         wallets={wallets}
-        onOpenAddModal={() => setIsModalOpen(true)}
+        onOpenAddModal={() => handleOpenAddModal("EXPENSE")}
       />
 
-      {/* In-page modal trigger */}
-      <AddTransactionModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+      {/* 4. Grid: Budget Status (Left) & Category Spending (Right) (DESIGN.md Section 10) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <BudgetProgressWidget
+          budgets={budgets}
+          transactions={monthTransactions}
+          categories={categories}
+        />
+        <CategoryBreakdownWidget
+          transactions={monthTransactions}
+          categories={categories}
+        />
+      </div>
+
+      {/* 5. Utility Summary: Debts & Savings Goals (Compact) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <SavingsGoalWidget goals={savingsGoals} contributions={savingsContributions} />
+        <DebtWidget items={debts} payments={debtPayments} />
+      </div>
+
+      {/* Add Transaction Modal */}
+      <AddTransactionModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        defaultType={modalDefaultType}
+      />
     </div>
   );
 }

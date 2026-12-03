@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0284c7",
+  themeColor: "#314E72",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -28,7 +28,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="id">
-      <body className="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen">
+      <body className="bg-background text-text-primary min-h-screen antialiased">
         <FinanceProvider>
           <AppShell>{children}</AppShell>
         </FinanceProvider>
@@ -36,3 +36,4 @@ export default function RootLayout({
     </html>
   );
 }
+

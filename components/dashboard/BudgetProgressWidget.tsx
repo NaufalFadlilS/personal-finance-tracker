@@ -5,9 +5,9 @@ import Link from "next/link";
 import { Budget, Transaction, Category } from "@/lib/types/finance";
 import { calculateBudgetUsage } from "@/lib/finance/engine";
 import { formatIDR } from "@/lib/formatting/currency";
-import { Layers, ArrowUpRight, AlertTriangle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
-interface BudgetProgressWidgetProps {
+export interface BudgetProgressWidgetProps {
   budgets: Budget[];
   transactions: Transaction[];
   categories: Category[];
@@ -24,78 +24,91 @@ export function BudgetProgressWidget({
   }
 
   return (
-    <div className="glass-card rounded-2xl p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
-            <Layers className="w-4 h-4" />
-          </div>
-          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
-            Budget Bulanan
+    <div className="bg-surface border border-border rounded-lg p-5 flex flex-col h-full">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-border">
+        <div>
+          <h3 className="text-sm font-semibold text-text-primary">
+            Status Budget Bulan Ini
           </h3>
+          <p className="text-xs text-text-tertiary">
+            Batas pengeluaran per kategori
+          </p>
         </div>
         <Link
           href="/budgets"
-          className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 flex items-center gap-0.5"
+          className="text-xs font-medium text-accent hover:underline flex items-center gap-0.5"
         >
           Kelola <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      <div className="space-y-4">
+      {/* Progress list (DESIGN Section 19 & 20) */}
+      <div className="divide-y divide-border flex-1 pt-1">
         {budgets.length === 0 ? (
-          <div className="text-center py-6 text-slate-400 text-xs">
-            Belum ada budget bulanan yang diset.
+          <div className="py-8 text-center text-xs text-text-tertiary">
+            Belum ada budget yang diset bulan ini.
           </div>
         ) : (
           budgets.slice(0, 4).map((b) => {
             const cat = categoryMap.get(b.categoryId);
             const usage = calculateBudgetUsage(b, transactions);
 
+            // Status color according to DESIGN Section 19
+            let barColor = "bg-accent";
+            let statusText = "normal";
+            if (usage.isOverBudget) {
+              barColor = "bg-expense";
+              statusText = "melebihi";
+            } else if (usage.percentage >= 90) {
+              barColor = "bg-warning";
+              statusText = "waspada";
+            } else if (usage.percentage >= 70) {
+              barColor = "bg-warning/80";
+              statusText = "perhatian";
+            }
+
             return (
-              <div key={b.id} className="space-y-1.5">
+              <div key={b.id} className="py-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <span className="font-medium text-text-primary">
                     {cat?.name || "Kategori"}
-                    {usage.isOverBudget && (
-                      <span className="flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.2 rounded bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-                        <AlertTriangle className="w-3 h-3" /> Melebihi
-                      </span>
-                    )}
                   </span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  <span className="text-text-secondary tabular-nums">
+                    <span className="font-semibold text-text-primary">
                       {formatIDR(usage.spent)}
                     </span>{" "}
                     / {formatIDR(b.amount)}
                   </span>
                 </div>
 
-                {/* Progress bar */}
-                <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                {/* Progress bar with 4px height and calm radius */}
+                <div className="w-full h-1.5 rounded-xs bg-surface-muted overflow-hidden">
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      usage.isOverBudget
-                        ? "bg-rose-500"
-                        : usage.percentage > 80
-                        ? "bg-amber-500"
-                        : "bg-sky-500"
-                    }`}
+                    className={`h-full rounded-xs transition-all ${barColor}`}
                     style={{ width: `${Math.min(100, usage.percentage)}%` }}
                   />
                 </div>
 
-                <div className="flex items-center justify-between text-[11px] text-slate-400">
-                  <span>{usage.percentage}% Terpakai</span>
-                  <span>
-                    Sisa:{" "}
-                    <span
-                      className={`font-medium ${
-                        usage.remaining < 0 ? "text-rose-500 font-semibold" : ""
-                      }`}
-                    >
-                      {formatIDR(usage.remaining)}
-                    </span>
+                {/* Usage & Remaining */}
+                <div className="flex items-center justify-between text-[11px] tabular-nums">
+                  <span
+                    className={
+                      usage.isOverBudget
+                        ? "text-expense font-semibold"
+                        : "text-text-tertiary"
+                    }
+                  >
+                    {usage.percentage}% terpakai
+                  </span>
+                  <span className="text-text-secondary">
+                    {usage.remaining >= 0 ? (
+                      <>Sisa: {formatIDR(usage.remaining)}</>
+                    ) : (
+                      <span className="text-expense font-medium">
+                        Lebih {formatIDR(Math.abs(usage.remaining))}
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>

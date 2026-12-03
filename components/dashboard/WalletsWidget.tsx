@@ -2,18 +2,23 @@
 
 import React from "react";
 import Link from "next/link";
-import { Wallet, Transaction, Transfer, SavingsGoalContribution, DebtReceivablePayment } from "@/lib/types/finance";
+import {
+  Wallet,
+  Transaction,
+  Transfer,
+  SavingsGoalContribution,
+  DebtReceivablePayment,
+} from "@/lib/types/finance";
 import { calculateWalletBalance } from "@/lib/finance/engine";
 import { formatIDR } from "@/lib/formatting/currency";
-import { WalletCards, ArrowUpRight, Plus, Building2, Smartphone, Banknote, HelpCircle } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 
-interface WalletsWidgetProps {
+export interface WalletsWidgetProps {
   wallets: Wallet[];
   transactions: Transaction[];
   transfers: Transfer[];
   savingsContributions?: SavingsGoalContribution[];
   debtPayments?: { payment: DebtReceivablePayment; debtType: "DEBT" | "RECEIVABLE" }[];
-  onAddWallet?: () => void;
 }
 
 export function WalletsWidget({
@@ -22,47 +27,48 @@ export function WalletsWidget({
   transfers,
   savingsContributions = [],
   debtPayments = [],
-  onAddWallet,
 }: WalletsWidgetProps) {
-  const getWalletIcon = (type: Wallet["type"]) => {
+  const getWalletTypeLabel = (type: Wallet["type"]) => {
     switch (type) {
       case "BANK":
-        return <Building2 className="w-4 h-4 text-sky-500" />;
+        return "Bank";
       case "EWALLET":
-        return <Smartphone className="w-4 h-4 text-emerald-500" />;
+        return "E-Wallet";
       case "CASH":
-        return <Banknote className="w-4 h-4 text-amber-500" />;
+        return "Tunai";
       default:
-        return <HelpCircle className="w-4 h-4 text-slate-500" />;
+        return "Lainnya";
     }
   };
 
   return (
-    <div className="glass-card rounded-2xl p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400">
-            <WalletCards className="w-4 h-4" />
-          </div>
-          <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+    <div className="bg-surface border border-border rounded-lg p-5 flex flex-col h-full">
+      {/* Header */}
+      <div className="flex items-center justify-between pb-3 border-b border-border">
+        <div>
+          <h3 className="text-sm font-semibold text-text-primary">
             Dompet & Rekening
           </h3>
+          <p className="text-xs text-text-tertiary">
+            Saldo per akun penyimpanan
+          </p>
         </div>
         <Link
           href="/wallets"
-          className="text-xs font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-700 flex items-center gap-0.5"
+          className="text-xs font-medium text-accent hover:underline flex items-center gap-0.5"
         >
           Lihat Semua <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       </div>
 
-      <div className="space-y-2.5">
+      {/* Wallets List: Dense, calm, utilitarian (DESIGN Section 10 & 17) */}
+      <div className="divide-y divide-border flex-1">
         {wallets.length === 0 ? (
-          <div className="text-center py-6 text-slate-400 text-xs">
-            Belum ada wallet terdaftar.
+          <div className="py-8 text-center text-xs text-text-tertiary">
+            Belum ada dompet terdaftar.
           </div>
         ) : (
-          wallets.map((w) => {
+          wallets.slice(0, 5).map((w) => {
             const balance = calculateWalletBalance(
               w,
               transactions,
@@ -70,39 +76,33 @@ export function WalletsWidget({
               savingsContributions,
               debtPayments
             );
+            const isNegative = balance < 0;
 
             return (
               <div
                 key={w.id}
-                className="flex items-center justify-between p-3 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-all"
+                className="py-2.5 flex items-center justify-between hover:bg-surface-muted/40 transition-colors px-1"
               >
-                <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 shadow-sm border border-slate-100 dark:border-slate-700">
-                    {getWalletIcon(w.type)}
-                  </div>
-                  <div>
-                    <h4 className="font-semibold text-sm text-slate-800 dark:text-slate-200">
-                      {w.name}
-                    </h4>
-                    <p className="text-[11px] text-slate-400">
-                      Saldo Awal: {formatIDR(w.openingBalance)}
-                    </p>
-                  </div>
+                <div>
+                  <h4 className="text-xs sm:text-sm font-medium text-text-primary">
+                    {w.name}
+                  </h4>
+                  <span className="text-[11px] text-text-tertiary">
+                    {getWalletTypeLabel(w.type)}
+                  </span>
                 </div>
 
                 <div className="text-right">
                   <span
-                    className={`font-bold text-sm ${
-                      balance < 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-slate-900 dark:text-slate-100"
+                    className={`text-xs sm:text-sm font-semibold tabular-nums ${
+                      isNegative ? "text-expense" : "text-text-primary"
                     }`}
                   >
-                    {formatIDR(balance)}
+                    {formatIDR(balance, { useMinusSignChar: true })}
                   </span>
-                  {balance < 0 && (
-                    <span className="block text-[10px] text-rose-500 font-medium">
-                      Overdraft
+                  {isNegative && (
+                    <span className="block text-[10px] text-expense font-medium">
+                      Di bawah nol
                     </span>
                   )}
                 </div>

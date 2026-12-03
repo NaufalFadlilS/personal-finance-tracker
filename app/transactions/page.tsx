@@ -5,21 +5,18 @@ import { useFinance } from "@/lib/context/FinanceContext";
 import { Transaction, Transfer, Category, Wallet } from "@/lib/types/finance";
 import { formatIDR } from "@/lib/formatting/currency";
 import { formatDisplayDate } from "@/lib/dates/dates";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { AddTransactionModal } from "@/components/transactions/AddTransactionModal";
 import {
-  ArrowLeftRight,
-  TrendingUp,
-  TrendingDown,
   Search,
-  Filter,
-  Trash2,
-  Edit2,
-  Calendar,
-  Wallet as WalletIcon,
-  Tag,
   Plus,
   ArrowUpDown,
+  Trash2,
+  Receipt,
+  X,
 } from "lucide-react";
-import { AddTransactionModal } from "@/components/transactions/AddTransactionModal";
 
 export default function TransactionsPage() {
   const {
@@ -40,6 +37,12 @@ export default function TransactionsPage() {
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<
+    | { kind: "transaction"; data: Transaction; label: string; amount: number }
+    | { kind: "transfer"; data: Transfer; label: string; amount: number }
+    | null
+  >(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const categoryMap = useMemo(() => {
     const map = new Map<string, Category>();
@@ -120,49 +123,64 @@ export default function TransactionsPage() {
     categoryMap,
   ]);
 
-  const handleDelete = async (item: CombinedItem) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus transaksi ini?")) return;
-    if (item.kind === "transaction") {
-      await removeTransaction(item.data.id);
-    } else {
-      await removeTransfer(item.data.id);
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setIsDeleting(true);
+      if (deleteTarget.kind === "transaction") {
+        await removeTransaction(deleteTarget.data.id);
+      } else {
+        await removeTransfer(deleteTarget.data.id);
+      }
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  const hasActiveFilters =
+    filterType !== "ALL" ||
+    selectedWallet !== "ALL" ||
+    selectedCategory !== "ALL" ||
+    Boolean(searchQuery) ||
+    Boolean(startDate) ||
+    Boolean(endDate);
+
+  const resetFilters = () => {
+    setFilterType("ALL");
+    setSelectedWallet("ALL");
+    setSelectedCategory("ALL");
+    setSearchQuery("");
+    setStartDate("");
+    setEndDate("");
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-            Riwayat Transaksi
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Total {filteredItems.length} transaksi ditemukan.
-          </p>
-        </div>
+      {/* Header (DESIGN Section 1.2: One primary action) */}
+      <PageHeader
+        title="Riwayat Transaksi"
+        description={`Menampilkan ${filteredItems.length} transaksi di buku kas`}
+        action={{
+          label: "Tambah Transaksi",
+          icon: Plus,
+          onClick: () => setIsAddModalOpen(true),
+          id: "btn-add-transaction-page",
+        }}
+      />
 
-        <button
-          onClick={() => setIsAddModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-md shadow-sky-500/20 active:scale-95 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Tambah Transaksi</span>
-        </button>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="glass-card rounded-2xl p-4 shadow-sm space-y-3">
+      {/* Filter and Search Bar (Dense, Functional, Utilitarian) */}
+      <div className="bg-surface border border-border rounded-lg p-4 space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           {/* Search by note */}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-text-tertiary" />
             <input
               type="text"
               placeholder="Cari catatan / keterangan..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full pl-9 pr-3 py-2 text-xs rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -171,12 +189,12 @@ export default function TransactionsPage() {
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full px-3 py-2 text-xs rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
             >
-              <option value="ALL">Semua Tipe</option>
+              <option value="ALL">Semua Jenis</option>
               <option value="EXPENSE">Pengeluaran</option>
               <option value="INCOME">Pemasukan</option>
-              <option value="TRANSFER">Transfer Antar-Wallet</option>
+              <option value="TRANSFER">Transfer Antar-Dompet</option>
             </select>
           </div>
 
@@ -185,7 +203,7 @@ export default function TransactionsPage() {
             <select
               value={selectedWallet}
               onChange={(e) => setSelectedWallet(e.target.value)}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500"
+              className="w-full px-3 py-2 text-xs rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
             >
               <option value="ALL">Semua Dompet</option>
               {wallets.map((w) => (
@@ -202,7 +220,7 @@ export default function TransactionsPage() {
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
               disabled={filterType === "TRANSFER"}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-500 disabled:opacity-50"
+              className="w-full px-3 py-2 text-xs rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none disabled:opacity-50"
             >
               <option value="ALL">Semua Kategori</option>
               {categories.map((c) => (
@@ -216,8 +234,9 @@ export default function TransactionsPage() {
           {/* Sorting */}
           <div>
             <button
+              type="button"
               onClick={() => setSortOrder(sortOrder === "desc" ? "asc" : "desc")}
-              className="w-full flex items-center justify-between px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+              className="w-full flex items-center justify-between px-3 py-2 text-xs rounded-md border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-muted"
             >
               <span className="flex items-center gap-1.5">
                 <ArrowUpDown className="w-3.5 h-3.5" />
@@ -227,183 +246,289 @@ export default function TransactionsPage() {
           </div>
         </div>
 
-        {/* Date range picker */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-          <span className="text-slate-400 font-medium">Rentang Tanggal:</span>
+        {/* Date range picker & active filter reset */}
+        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-border text-xs">
+          <span className="text-text-tertiary font-medium">Rentang Tanggal:</span>
           <div className="flex items-center gap-2">
             <input
               type="date"
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none"
+              className="px-2.5 py-1 rounded-md border border-border bg-surface text-text-primary text-xs focus:border-accent focus:outline-none"
             />
-            <span className="text-slate-400">s/d</span>
+            <span className="text-text-tertiary">s/d</span>
             <input
               type="date"
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none"
+              className="px-2.5 py-1 rounded-md border border-border bg-surface text-text-primary text-xs focus:border-accent focus:outline-none"
             />
           </div>
-          {(startDate || endDate || searchQuery || filterType !== "ALL" || selectedWallet !== "ALL" || selectedCategory !== "ALL") && (
+          {hasActiveFilters && (
             <button
-              onClick={() => {
-                setStartDate("");
-                setEndDate("");
-                setSearchQuery("");
-                setFilterType("ALL");
-                setSelectedWallet("ALL");
-                setSelectedCategory("ALL");
-              }}
-              className="text-sky-600 dark:text-sky-400 font-medium hover:underline ml-auto"
+              type="button"
+              onClick={resetFilters}
+              className="text-accent text-xs font-medium hover:underline ml-auto flex items-center gap-1"
             >
-              Reset Filter
+              <X className="w-3.5 h-3.5" /> Reset Filter
             </button>
           )}
         </div>
       </div>
 
-      {/* Transactions List */}
-      <div className="glass-card rounded-2xl p-5 shadow-sm space-y-2.5">
+      {/* Transactions Ledger Container (DESIGN Section 12 & 47) */}
+      <div className="bg-surface border border-border rounded-lg p-5">
         {filteredItems.length === 0 ? (
-          <div className="text-center py-12 text-slate-400">
-            <p className="text-base font-semibold text-slate-700 dark:text-slate-300">
-              Tidak ada transaksi ditemukan
-            </p>
-            <p className="text-xs mt-1">Coba sesuaikan filter atau kata kunci pencarian Anda.</p>
-          </div>
+          <EmptyState
+            icon={Receipt}
+            title={hasActiveFilters ? "Tidak ada transaksi yang cocok" : "Belum ada transaksi"}
+            description={
+              hasActiveFilters
+                ? "Tidak ada transaksi yang sesuai dengan filter yang Anda tentukan. Coba atur ulang filter pencarian Anda."
+                : "Buku kas Anda masih kosong. Mulai catat pengeluaran atau pemasukan pertama Anda sekarang."
+            }
+            actionLabel={hasActiveFilters ? "Reset Filter" : "Catat Transaksi Pertama"}
+            onAction={hasActiveFilters ? resetFilters : () => setIsAddModalOpen(true)}
+          />
         ) : (
-          filteredItems.map((item) => {
-            if (item.kind === "transaction") {
-              const tx = item.data;
-              const isIncome = tx.type === "INCOME";
-              const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
-              const wallet = walletMap.get(tx.walletId);
+          <>
+            {/* Desktop Table: Section 12 (Date, Description, Category, Wallet, Amount, Action) */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left text-xs tabular-nums">
+                <thead>
+                  <tr className="border-b border-border text-text-tertiary uppercase tracking-wider text-[10px]">
+                    <th className="pb-2 font-medium">Tanggal</th>
+                    <th className="pb-2 font-medium">Keterangan</th>
+                    <th className="pb-2 font-medium">Kategori</th>
+                    <th className="pb-2 font-medium">Dompet</th>
+                    <th className="pb-2 font-medium text-right">Nominal</th>
+                    <th className="pb-2 font-medium text-right w-16">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filteredItems.map((item) => {
+                    if (item.kind === "transaction") {
+                      const tx = item.data;
+                      const isIncome = tx.type === "INCOME";
+                      const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
+                      const wallet = walletMap.get(tx.walletId);
+                      const desc = tx.note || (isIncome ? "Pemasukan" : "Pengeluaran");
 
-              return (
-                <div
-                  key={tx.id}
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-all group"
-                >
-                  <div className="flex items-center gap-3">
+                      return (
+                        <tr key={tx.id} className="hover:bg-surface-muted/40 transition-colors group">
+                          <td className="py-3 text-text-secondary whitespace-nowrap">
+                            {formatDisplayDate(tx.transactionDate)}
+                          </td>
+                          <td className="py-3 font-medium text-text-primary">
+                            {desc}
+                          </td>
+                          <td className="py-3 text-text-secondary">
+                            {cat?.name || "—"}
+                          </td>
+                          <td className="py-3 text-text-secondary">
+                            {wallet?.name || "—"}
+                          </td>
+                          <td
+                            className={`py-3 text-right font-semibold whitespace-nowrap ${
+                              isIncome ? "text-income" : "text-expense"
+                            }`}
+                          >
+                            {isIncome ? "+ " : "− "}
+                            {formatIDR(tx.amount)}
+                          </td>
+                          <td className="py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({
+                                  kind: "transaction",
+                                  data: tx,
+                                  label: desc,
+                                  amount: tx.amount,
+                                })
+                              }
+                              title="Hapus transaksi"
+                              className="p-1 rounded-sm text-text-tertiary hover:text-danger hover:bg-danger-soft transition-colors opacity-0 group-hover:opacity-100"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    } else {
+                      const tr = item.data;
+                      const sourceWallet = walletMap.get(tr.sourceWalletId);
+                      const destWallet = walletMap.get(tr.destinationWalletId);
+                      const desc = `Transfer ${sourceWallet?.name || "Asal"} → ${destWallet?.name || "Tujuan"}`;
+
+                      return (
+                        <tr key={tr.id} className="hover:bg-surface-muted/40 transition-colors group">
+                          <td className="py-3 text-text-secondary whitespace-nowrap">
+                            {formatDisplayDate(tr.transferDate)}
+                          </td>
+                          <td className="py-3 font-medium text-text-primary">
+                            {desc} {tr.note ? `(${tr.note})` : ""}
+                          </td>
+                          <td className="py-3 text-text-secondary">Transfer</td>
+                          <td className="py-3 text-text-secondary whitespace-nowrap">
+                            {sourceWallet?.name} → {destWallet?.name}
+                          </td>
+                          <td className="py-3 text-right font-semibold text-text-primary whitespace-nowrap">
+                            {formatIDR(tr.amount)}
+                          </td>
+                          <td className="py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setDeleteTarget({
+                                  kind: "transfer",
+                                  data: tr,
+                                  label: desc,
+                                  amount: tr.amount,
+                                })
+                              }
+                              title="Hapus transfer"
+                              className="p-1 rounded-sm text-text-tertiary hover:text-danger hover:bg-danger-soft transition-colors opacity-0 group-hover:opacity-100"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    }
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Rows: Section 12 (Two lines, min 44px touch target) */}
+            <div className="sm:hidden divide-y divide-border">
+              {filteredItems.map((item) => {
+                if (item.kind === "transaction") {
+                  const tx = item.data;
+                  const isIncome = tx.type === "INCOME";
+                  const cat = tx.categoryId ? categoryMap.get(tx.categoryId) : undefined;
+                  const wallet = walletMap.get(tx.walletId);
+                  const desc = tx.note || (isIncome ? "Pemasukan" : "Pengeluaran");
+
+                  return (
                     <div
-                      className={`p-2.5 rounded-xl ${
-                        isIncome
-                          ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
-                          : "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400"
-                      }`}
+                      key={tx.id}
+                      className="py-3 min-h-[44px] flex items-center justify-between gap-3"
                     >
-                      {isIncome ? <TrendingUp className="w-4 h-4" /> : <TrendingDown className="w-4 h-4" />}
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-                        {tx.note || cat?.name || (isIncome ? "Pemasukan" : "Pengeluaran")}
-                      </h4>
-                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-2 mt-0.5">
-                        <span className="font-medium text-slate-600 dark:text-slate-300">
-                          {wallet?.name || "Dompet"}
-                        </span>
-                        <span>•</span>
-                        <span>{formatDisplayDate(tx.transactionDate)}</span>
-                        {cat && tx.note && (
-                          <>
-                            <span>•</span>
-                            <span className="px-2 py-0.5 rounded-md bg-slate-200/60 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px]">
-                              {cat.name}
-                            </span>
-                          </>
-                        )}
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-xs font-semibold text-text-primary truncate">
+                          {desc}
+                        </h4>
+                        <p className="text-[11px] text-text-tertiary mt-0.5 truncate">
+                          {cat?.name || (isIncome ? "Pemasukan" : "Pengeluaran")} · {wallet?.name || "Dompet"}
+                        </p>
+                      </div>
+
+                      <div className="text-right flex items-center gap-2">
+                        <div>
+                          <span
+                            className={`text-xs font-semibold tabular-nums block ${
+                              isIncome ? "text-income" : "text-expense"
+                            }`}
+                          >
+                            {isIncome ? "+ " : "− "}
+                            {formatIDR(tx.amount)}
+                          </span>
+                          <span className="text-[10px] text-text-tertiary tabular-nums block mt-0.5">
+                            {formatDisplayDate(tx.transactionDate)}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "transaction",
+                              data: tx,
+                              label: desc,
+                              amount: tx.amount,
+                            })
+                          }
+                          className="p-2 rounded-sm text-text-tertiary hover:text-danger hover:bg-danger-soft"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
-                  </div>
+                  );
+                } else {
+                  const tr = item.data;
+                  const sourceWallet = walletMap.get(tr.sourceWalletId);
+                  const destWallet = walletMap.get(tr.destinationWalletId);
+                  const desc = `Transfer ${sourceWallet?.name || "Asal"} → ${destWallet?.name || "Tujuan"}`;
 
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <span
-                        className={`font-bold text-sm sm:text-base ${
-                          isIncome
-                            ? "text-emerald-600 dark:text-emerald-400"
-                            : "text-rose-600 dark:text-rose-400"
-                        }`}
-                      >
-                        {isIncome ? "+" : "-"}
-                        {formatIDR(tx.amount)}
-                      </span>
-                      <span className="block text-[10px] text-slate-400 uppercase font-medium">
-                        {isIncome ? "Pemasukan" : "Pengeluaran"}
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => handleDelete(item)}
-                      title="Hapus transaksi"
-                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
+                  return (
+                    <div
+                      key={tr.id}
+                      className="py-3 min-h-[44px] flex items-center justify-between gap-3"
                     >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            } else {
-              const tr = item.data;
-              const sourceWallet = walletMap.get(tr.sourceWalletId);
-              const destWallet = walletMap.get(tr.destinationWalletId);
-
-              return (
-                <div
-                  key={tr.id}
-                  className="flex items-center justify-between p-3.5 rounded-xl bg-slate-50/70 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 hover:border-slate-200 dark:hover:border-slate-700 transition-all group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400">
-                      <ArrowLeftRight className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h4 className="font-semibold text-sm text-slate-900 dark:text-slate-100">
-                        Transfer Antar-Wallet
-                      </h4>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5">
-                        <span className="font-medium text-slate-600 dark:text-slate-300">
+                      <div className="min-w-0 flex-1">
+                        <h4 className="text-xs font-semibold text-text-primary truncate">
+                          {desc} {tr.note ? `· ${tr.note}` : ""}
+                        </h4>
+                        <p className="text-[11px] text-text-tertiary mt-0.5 truncate">
                           {sourceWallet?.name} → {destWallet?.name}
-                        </span>
-                        <span>•</span>
-                        <span>{formatDisplayDate(tr.transferDate)}</span>
-                        {tr.note && (
-                          <>
-                            <span>•</span>
-                            <span>{tr.note}</span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  </div>
+                        </p>
+                      </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="text-right">
-                      <span className="font-bold text-sm sm:text-base text-sky-600 dark:text-sky-400">
-                        {formatIDR(tr.amount)}
-                      </span>
-                      <span className="block text-[10px] text-slate-400 uppercase font-medium">
-                        Transfer
-                      </span>
-                    </div>
+                      <div className="text-right flex items-center gap-2">
+                        <div>
+                          <span className="text-xs font-semibold text-text-primary tabular-nums block">
+                            {formatIDR(tr.amount)}
+                          </span>
+                          <span className="text-[10px] text-text-tertiary tabular-nums block mt-0.5">
+                            {formatDisplayDate(tr.transferDate)}
+                          </span>
+                        </div>
 
-                    <button
-                      onClick={() => handleDelete(item)}
-                      title="Hapus transfer"
-                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-opacity"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              );
-            }
-          })
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              kind: "transfer",
+                              data: tr,
+                              label: desc,
+                              amount: tr.amount,
+                            })
+                          }
+                          className="p-2 rounded-sm text-text-tertiary hover:text-danger hover:bg-danger-soft"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+              })}
+            </div>
+          </>
         )}
       </div>
 
-      <AddTransactionModal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} />
+      {/* Delete Confirmation Dialog (DESIGN.md Section 31) */}
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDelete}
+        isLoading={isDeleting}
+        title="Hapus transaksi?"
+        itemTitle={deleteTarget?.label}
+        itemSubtitle={deleteTarget ? formatIDR(deleteTarget.amount) : undefined}
+        description="Tindakan ini akan menghapus transaksi dari buku kas dan menyesuaikan saldo dompet terkait."
+        confirmLabel="Hapus Transaksi"
+      />
+
+      {/* In-page modal trigger */}
+      <AddTransactionModal
+        isOpen={isAddModalOpen}
+        onClose={() => setIsAddModalOpen(false)}
+      />
     </div>
   );
 }

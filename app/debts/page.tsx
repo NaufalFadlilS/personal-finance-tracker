@@ -6,16 +6,11 @@ import { DebtReceivable } from "@/lib/types/finance";
 import { calculateDebtSummary } from "@/lib/finance/engine";
 import { formatIDR, parseIDRInput } from "@/lib/formatting/currency";
 import { formatDisplayDate, getTodayDateString } from "@/lib/dates/dates";
-import {
-  CreditCard,
-  Plus,
-  ArrowDownLeft,
-  ArrowUpRight,
-  CheckCircle2,
-  Clock,
-  X,
-  AlertCircle,
-} from "lucide-react";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { MoneyInput } from "@/components/ui/MoneyInput";
+import { StatusBadge } from "@/components/ui/StatusBadge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { Plus, X, AlertCircle, CreditCard } from "lucide-react";
 
 export default function DebtsPage() {
   const {
@@ -62,11 +57,11 @@ export default function DebtsPage() {
 
     const amount = parseIDRInput(amountRaw);
     if (!personName.trim()) {
-      setCreateError("Nama pihak wajib diisi");
+      setCreateError("Nama pihak terkait wajib diisi");
       return;
     }
     if (amount <= 0) {
-      setCreateError("Nominal harus lebih besar dari 0");
+      setCreateError("Nominal harus lebih besar dari Rp 0");
       return;
     }
 
@@ -84,7 +79,7 @@ export default function DebtsPage() {
       setAmountRaw("");
       setDueDate("");
     } catch (err: any) {
-      setCreateError(err.message || "Gagal membuat item");
+      setCreateError(err.message || "Gagal membuat catatan");
     }
   };
 
@@ -105,15 +100,17 @@ export default function DebtsPage() {
 
     const amount = parseIDRInput(paymentAmountRaw);
     if (amount <= 0) {
-      setPayError("Nominal pembayaran harus lebih besar dari 0");
+      setPayError("Nominal pembayaran harus lebih besar dari Rp 0");
       return;
     }
     if (amount > selectedItem.outstandingAmount) {
-      setPayError(`Nominal tidak boleh melebihi sisa (${formatIDR(selectedItem.outstandingAmount)})`);
+      setPayError(
+        `Nominal tidak boleh melebihi sisa kewajiban (${formatIDR(selectedItem.outstandingAmount)})`
+      );
       return;
     }
     if (!paymentWalletId) {
-      setPayError("Pilih wallet untuk transaksi pembayaran");
+      setPayError("Pilih dompet / rekening untuk transaksi pembayaran");
       return;
     }
 
@@ -133,314 +130,316 @@ export default function DebtsPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-            Hutang & Piutang
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Pantau pinjaman yang Anda berikan (piutang) dan kewajiban yang harus Anda bayar (hutang).
-          </p>
-        </div>
-
-        <button
-          onClick={() => {
+      {/* Header (DESIGN Section 1.2 & 21) */}
+      <PageHeader
+        title="Hutang & Piutang"
+        description="Pantau uang yang dipinjamkan ke pihak lain (piutang) dan kewajiban yang harus Anda lunasi (hutang)"
+        action={{
+          label: "Tambah Catatan",
+          icon: Plus,
+          onClick: () => {
             setCreateError(null);
             setIsCreateModalOpen(true);
-          }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-md shadow-sky-500/20 active:scale-95 transition-all self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4 stroke-[2.5]" />
-          <span>Tambah Hutang / Piutang</span>
-        </button>
-      </div>
+          },
+          id: "btn-add-debt-page",
+        }}
+      />
 
-      {/* Summary Cards */}
+      {/* Summary Cards: Clean, scannable labels (DESIGN Section 21) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="glass-card rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center gap-1.5 text-xs text-emerald-700 dark:text-emerald-400 font-semibold uppercase">
-            <ArrowDownLeft className="w-4 h-4" />
-            <span>Total Piutang (Hak Anda)</span>
-          </div>
-          <div className="text-2xl font-extrabold text-emerald-600 mt-2">
+        {/* Money owed to me (Piutang) */}
+        <div className="p-4 rounded-lg bg-surface border border-border">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary block">
+            Piutang (Uang di Pihak Lain)
+          </span>
+          <div className="text-xl sm:text-2xl font-bold text-income tabular-nums mt-1">
             {formatIDR(summary.totalReceivable)}
           </div>
-          <span className="text-[11px] text-slate-400">Uang yang dipinjamkan ke pihak lain</span>
+          <span className="text-xs text-text-tertiary block mt-0.5">
+            Hak penagihan Anda
+          </span>
         </div>
 
-        <div className="glass-card rounded-2xl p-5 shadow-sm">
-          <div className="flex items-center gap-1.5 text-xs text-rose-700 dark:text-rose-400 font-semibold uppercase">
-            <ArrowUpRight className="w-4 h-4" />
-            <span>Total Hutang (Kewajiban)</span>
-          </div>
-          <div className="text-2xl font-extrabold text-rose-600 mt-2">
+        {/* Money I owe (Hutang) */}
+        <div className="p-4 rounded-lg bg-surface border border-border">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary block">
+            Hutang (Kewajiban Saya)
+          </span>
+          <div className="text-xl sm:text-2xl font-bold text-expense tabular-nums mt-1">
             {formatIDR(summary.totalDebt)}
           </div>
-          <span className="text-[11px] text-slate-400">Kewajiban yang harus Anda lunasi</span>
+          <span className="text-xs text-text-tertiary block mt-0.5">
+            Kewajiban yang harus dilunasi
+          </span>
         </div>
 
-        <div className="glass-card rounded-2xl p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 uppercase">Posisi Bersih</span>
+        {/* Net position */}
+        <div className="p-4 rounded-lg bg-surface border border-border">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-text-tertiary block">
+            Posisi Bersih
+          </span>
           <div
-            className={`text-2xl font-extrabold mt-2 ${
-              summary.netPosition >= 0 ? "text-sky-600 dark:text-sky-400" : "text-rose-600"
+            className={`text-xl sm:text-2xl font-bold tabular-nums mt-1 ${
+              summary.netPosition >= 0 ? "text-income" : "text-expense"
             }`}
           >
-            {formatIDR(summary.netPosition, { showSign: true })}
+            {formatIDR(summary.netPosition, { showSign: true, useMinusSignChar: true })}
           </div>
-          <span className="text-[11px] text-slate-400">Piutang dikurangi Hutang</span>
+          <span className="text-xs text-text-tertiary block mt-0.5">
+            Piutang dikurangi Hutang
+          </span>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl w-full sm:w-max">
+      {/* Segmented Filter */}
+      <div className="flex items-center gap-1 p-1 bg-surface-muted border border-border rounded-md w-full sm:w-max">
         <button
+          type="button"
           onClick={() => setActiveTab("ALL")}
-          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all ${
+          className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-all ${
             activeTab === "ALL"
-              ? "bg-white dark:bg-slate-900 text-sky-600 shadow-sm"
-              : "text-slate-600 dark:text-slate-400"
+              ? "bg-surface text-text-primary font-semibold shadow-sm border border-border/80"
+              : "text-text-secondary hover:text-text-primary"
           }`}
         >
-          Semua
+          Semua ({debts.filter((d) => !d.isDeleted).length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("RECEIVABLE")}
-          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all ${
+          className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-all ${
             activeTab === "RECEIVABLE"
-              ? "bg-white dark:bg-slate-900 text-emerald-600 shadow-sm"
-              : "text-slate-600 dark:text-slate-400"
+              ? "bg-surface text-income font-semibold shadow-sm border border-border/80"
+              : "text-text-secondary hover:text-text-primary"
           }`}
         >
-          Piutang (Hak)
+          Piutang ({debts.filter((d) => !d.isDeleted && d.type === "RECEIVABLE").length})
         </button>
         <button
+          type="button"
           onClick={() => setActiveTab("DEBT")}
-          className={`px-4 py-2 text-xs font-semibold rounded-lg transition-all ${
+          className={`px-3 py-1.5 text-xs font-medium rounded-sm transition-all ${
             activeTab === "DEBT"
-              ? "bg-white dark:bg-slate-900 text-rose-600 shadow-sm"
-              : "text-slate-600 dark:text-slate-400"
+              ? "bg-surface text-expense font-semibold shadow-sm border border-border/80"
+              : "text-text-secondary hover:text-text-primary"
           }`}
         >
-          Hutang (Kewajiban)
+          Hutang ({debts.filter((d) => !d.isDeleted && d.type === "DEBT").length})
         </button>
       </div>
 
-      {/* List */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {/* Items Container: Scannable list (DESIGN Section 21) */}
+      <div className="bg-surface border border-border rounded-lg p-5">
         {filteredItems.length === 0 ? (
-          <div className="col-span-full text-center py-12 glass-card rounded-2xl text-slate-400">
-            <CreditCard className="w-10 h-10 mx-auto text-slate-300 dark:text-slate-700 mb-2 stroke-[1.5]" />
-            <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-              Tidak ada catatan hutang atau piutang.
-            </p>
-          </div>
+          <EmptyState
+            icon={CreditCard}
+            title="Tidak ada catatan hutang atau piutang"
+            description="Catat pinjaman yang Anda berikan kepada teman/keluarga, atau kewajiban pembayaran yang belum Anda lunasi."
+            actionLabel="Buat Catatan Pertama"
+            onAction={() => setIsCreateModalOpen(true)}
+          />
         ) : (
-          filteredItems.map((item) => {
-            const isReceivable = item.type === "RECEIVABLE";
-            const isPaid = item.status === "PAID";
+          <div className="divide-y divide-border">
+            {filteredItems.map((item) => {
+              const isReceivable = item.type === "RECEIVABLE";
+              const isPaid = item.status === "PAID";
 
-            return (
-              <div
-                key={item.id}
-                className="glass-card rounded-2xl p-5 shadow-sm space-y-3 relative overflow-hidden"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <div
-                      className={`p-2 rounded-xl ${
-                        isReceivable
-                          ? "bg-emerald-50 dark:bg-emerald-950 text-emerald-600"
-                          : "bg-rose-50 dark:bg-rose-950 text-rose-600"
-                      }`}
-                    >
-                      {isReceivable ? <ArrowDownLeft className="w-5 h-5" /> : <ArrowUpRight className="w-5 h-5" />}
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-base text-slate-900 dark:text-slate-100">
+              return (
+                <div
+                  key={item.id}
+                  className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-surface-muted/30 transition-colors"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="text-sm font-semibold text-text-primary">
                         {item.personName}
                       </h3>
-                      <span className="text-[11px] text-slate-400">
-                        {isReceivable ? "Piutang (Pihak lain berhutang)" : "Hutang (Anda berhutang)"}
+                      <StatusBadge
+                        variant={
+                          isPaid
+                            ? "income"
+                            : item.status === "PARTIAL"
+                            ? "warning"
+                            : isReceivable
+                            ? "income"
+                            : "expense"
+                        }
+                      >
+                        {isPaid
+                          ? "Lunas"
+                          : item.status === "PARTIAL"
+                          ? "Cicilan Sebagian"
+                          : isReceivable
+                          ? "Piutang Aktif"
+                          : "Hutang Belum Lunas"}
+                      </StatusBadge>
+                    </div>
+
+                    <p className="text-xs text-text-secondary">
+                      {isReceivable ? "Piutang (Uang di luar)" : "Hutang (Kewajiban Anda)"}
+                      {item.description && ` · ${item.description}`}
+                    </p>
+
+                    {item.dueDate && (
+                      <p className="text-[11px] text-text-tertiary">
+                        Jatuh tempo: {formatDisplayDate(item.dueDate)}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2">
+                    <div className="text-left sm:text-right">
+                      <span className="text-xs text-text-tertiary block">
+                        Sisa:{" "}
+                        <span
+                          className={`font-bold tabular-nums text-sm sm:text-base ${
+                            isPaid
+                              ? "text-text-tertiary"
+                              : isReceivable
+                              ? "text-income"
+                              : "text-expense"
+                          }`}
+                        >
+                          {formatIDR(item.outstandingAmount)}
+                        </span>
+                      </span>
+                      <span className="text-[11px] text-text-tertiary tabular-nums block">
+                        Total awal: {formatIDR(item.originalAmount)}
                       </span>
                     </div>
-                  </div>
 
-                  <span
-                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                      isPaid
-                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                        : item.status === "PARTIAL"
-                        ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
-                        : "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300"
-                    }`}
-                  >
-                    {item.status}
-                  </span>
+                    {!isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => openPaymentModal(item)}
+                        className="px-3 py-1.5 text-xs font-medium rounded-md bg-accent text-white hover:opacity-95 shadow-sm"
+                      >
+                        {isReceivable ? "Catat Penerimaan" : "Catat Pelunasan"}
+                      </button>
+                    )}
+                  </div>
                 </div>
-
-                {item.description && (
-                  <p className="text-xs text-slate-500 italic">{item.description}</p>
-                )}
-
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1 text-xs">
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Nominal Awal:</span>
-                    <span className="font-semibold text-slate-700 dark:text-slate-300">
-                      {formatIDR(item.originalAmount)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-400">Sisa Belum Lunas:</span>
-                    <span
-                      className={`font-bold text-sm ${
-                        item.outstandingAmount > 0
-                          ? isReceivable
-                            ? "text-emerald-600"
-                            : "text-rose-600"
-                          : "text-slate-400"
-                      }`}
-                    >
-                      {formatIDR(item.outstandingAmount)}
-                    </span>
-                  </div>
-                  {item.dueDate && (
-                    <div className="flex justify-between pt-1">
-                      <span className="text-slate-400">Jatuh Tempo:</span>
-                      <span className="font-medium text-slate-600 dark:text-slate-300">
-                        {formatDisplayDate(item.dueDate)}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                {!isPaid && (
-                  <div className="pt-2">
-                    <button
-                      onClick={() => openPaymentModal(item)}
-                      className="w-full py-2 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 font-semibold text-xs hover:bg-slate-800 dark:hover:bg-slate-200 transition-all"
-                    >
-                      Catat Pembayaran
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </div>
 
       {/* Create Modal */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                Tambah Catatan Hutang / Piutang
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 animate-fade-in">
+          <div className="bg-surface border border-border w-full max-w-md rounded-xl shadow-lg p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <h3 className="text-base font-semibold text-text-primary">
+                Catat Hutang / Piutang Baru
+              </h3>
               <button
+                type="button"
                 onClick={() => setIsCreateModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-muted"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleCreateSubmit} className="space-y-4">
               {createError && (
-                <div className="p-3 text-xs rounded-xl bg-rose-50 text-rose-600">
-                  {createError}
+                <div className="flex items-start gap-2 p-2.5 text-xs rounded-md bg-danger-soft border border-danger/20 text-danger">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{createError}</span>
                 </div>
               )}
 
+              {/* Segmented type switcher */}
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
+                <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1.5">
                   Jenis Catatan
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex items-center p-1 bg-surface-muted border border-border rounded-md">
                   <button
                     type="button"
                     onClick={() => setItemType("RECEIVABLE")}
-                    className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                    className={`flex-1 py-1.5 text-xs font-medium rounded-sm text-center transition-all ${
                       itemType === "RECEIVABLE"
-                        ? "bg-emerald-500 text-white border-emerald-500"
-                        : "border-slate-200 text-slate-600"
+                        ? "bg-surface text-income font-semibold shadow-sm border border-border/80"
+                        : "text-text-secondary hover:text-text-primary"
                     }`}
                   >
-                    Piutang (Orang pinjam ke saya)
+                    Piutang (Uang di Luar)
                   </button>
                   <button
                     type="button"
                     onClick={() => setItemType("DEBT")}
-                    className={`py-2 rounded-xl text-xs font-semibold border transition-all ${
+                    className={`flex-1 py-1.5 text-xs font-medium rounded-sm text-center transition-all ${
                       itemType === "DEBT"
-                        ? "bg-rose-500 text-white border-rose-500"
-                        : "border-slate-200 text-slate-600"
+                        ? "bg-surface text-expense font-semibold shadow-sm border border-border/80"
+                        : "text-text-secondary hover:text-text-primary"
                     }`}
                   >
-                    Hutang (Saya pinjam ke orang)
+                    Hutang (Kewajiban Saya)
                   </button>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Nama Pihak / Teman / Bank
+                <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                  Nama Pihak Terkait <span className="text-expense">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="Contoh: Budi Santoso, Bank BCA"
+                  placeholder="Contoh: Budi, Provider Internet..."
                   value={personName}
                   onChange={(e) => setPersonName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
                   autoFocus
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Nominal Pokok (IDR)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={amountRaw ? parseIDRInput(amountRaw).toLocaleString("id-ID") : ""}
-                  onChange={(e) => setAmountRaw(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold focus:outline-none"
-                />
+              <MoneyInput
+                label="Nominal Total"
+                value={amountRaw}
+                onChange={(val) => setAmountRaw(val)}
+                placeholder="0"
+              />
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                    Jatuh Tempo (Opsional)
+                  </label>
+                  <input
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                    Keterangan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Pinjaman modal..."
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Tanggal Jatuh Tempo (Opsional)
-                </label>
-                <input
-                  type="date"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Keterangan / Catatan
-                </label>
-                <input
-                  type="text"
-                  placeholder="Contoh: Pinjaman untuk beli tiket konser"
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text-primary hover:bg-surface-muted"
+                >
+                  Batal
+                </button>
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white font-semibold text-sm shadow-md hover:from-sky-500 hover:to-indigo-500 active:scale-98 transition-all"
+                  className="px-4 py-2 text-xs sm:text-sm font-medium rounded-md bg-accent text-white hover:opacity-95 shadow-sm"
                 >
                   Simpan Catatan
                 </button>
@@ -452,59 +451,52 @@ export default function DebtsPage() {
 
       {/* Payment Modal */}
       {isPaymentModalOpen && selectedItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-              <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-                Catat Pembayaran: {selectedItem.personName}
-              </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 animate-fade-in">
+          <div className="bg-surface border border-border w-full max-w-md rounded-xl shadow-lg p-5 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-border">
+              <div>
+                <h3 className="text-base font-semibold text-text-primary">
+                  {selectedItem.type === "RECEIVABLE"
+                    ? "Catat Penerimaan Piutang"
+                    : "Catat Pelunasan Hutang"}
+                </h3>
+                <p className="text-xs text-text-secondary">
+                  Pihak: {selectedItem.personName} · Sisa: {formatIDR(selectedItem.outstandingAmount)}
+                </p>
+              </div>
               <button
+                type="button"
                 onClick={() => setIsPaymentModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"
+                className="p-1 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-muted"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handlePaymentSubmit} className="p-6 space-y-4">
+            <form onSubmit={handlePaymentSubmit} className="space-y-4">
               {payError && (
-                <div className="p-3 text-xs rounded-xl bg-rose-50 text-rose-600">
-                  {payError}
+                <div className="flex items-start gap-2 p-2.5 text-xs rounded-md bg-danger-soft border border-danger/20 text-danger">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{payError}</span>
                 </div>
               )}
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs">
-                Sisa Tagihan:{" "}
-                <strong className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {formatIDR(selectedItem.outstandingAmount)}
-                </strong>
-              </div>
+              <MoneyInput
+                label="Nominal Pembayaran"
+                value={paymentAmountRaw}
+                onChange={(val) => setPaymentAmountRaw(val)}
+                placeholder="0"
+                autoFocus
+              />
 
               <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Nominal Dibayar (IDR)
-                </label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  placeholder="0"
-                  value={paymentAmountRaw ? parseIDRInput(paymentAmountRaw).toLocaleString("id-ID") : ""}
-                  onChange={(e) => setPaymentAmountRaw(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold focus:outline-none"
-                  autoFocus
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  {selectedItem.type === "RECEIVABLE"
-                    ? "Masuk ke Dompet Mana?"
-                    : "Dibayar dari Dompet Mana?"}
+                <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                  Dompet Terkait <span className="text-expense">*</span>
                 </label>
                 <select
                   value={paymentWalletId}
                   onChange={(e) => setPaymentWalletId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
+                  className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
                 >
                   {wallets.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -512,39 +504,53 @@ export default function DebtsPage() {
                     </option>
                   ))}
                 </select>
+                <p className="text-[11px] text-text-tertiary mt-1">
+                  {selectedItem.type === "RECEIVABLE"
+                    ? "Uang yang diterima akan otomatis menambah saldo dompet ini."
+                    : "Uang pembayaran akan otomatis mengurangi saldo dompet ini."}
+                </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Tanggal Pembayaran
-                </label>
-                <input
-                  type="date"
-                  value={paymentDate}
-                  onChange={(e) => setPaymentDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                    Tanggal Bayar
+                  </label>
+                  <input
+                    type="date"
+                    value={paymentDate}
+                    onChange={(e) => setPaymentDate(e.target.value)}
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1">
+                    Catatan (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Cicilan ke-1..."
+                    value={paymentNote}
+                    onChange={(e) => setPaymentNote(e.target.value)}
+                    className="w-full px-3 py-2 text-xs sm:text-sm rounded-md border border-border bg-surface text-text-primary focus:border-accent focus:outline-none"
+                  />
+                </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-500 mb-1">
-                  Catatan Pembayaran (Opsional)
-                </label>
-                <input
-                  type="text"
-                  placeholder="Contoh: Cicilan pertama via transfer BCA"
-                  value={paymentNote}
-                  onChange={(e) => setPaymentNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 focus:outline-none"
-                />
-              </div>
-
-              <div className="pt-2">
+              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setIsPaymentModalOpen(false)}
+                  className="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md border border-border text-text-secondary hover:text-text-primary hover:bg-surface-muted"
+                >
+                  Batal
+                </button>
                 <button
                   type="submit"
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 text-white font-semibold text-sm shadow-md hover:from-sky-500 hover:to-indigo-500 active:scale-98 transition-all"
+                  className="px-4 py-2 text-xs sm:text-sm font-medium rounded-md bg-accent text-white hover:opacity-95 shadow-sm"
                 >
-                  Konfirmasi Pembayaran
+                  Simpan Pembayaran
                 </button>
               </div>
             </form>

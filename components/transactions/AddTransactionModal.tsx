@@ -1,30 +1,29 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useFinance } from "@/lib/context/FinanceContext";
 import { formatIDR, parseIDRInput } from "@/lib/formatting/currency";
 import { getTodayDateString } from "@/lib/dates/dates";
-import {
-  X,
-  TrendingDown,
-  TrendingUp,
-  ArrowLeftRight,
-  Wallet,
-  Tag,
-  Calendar,
-  FileText,
-  AlertCircle,
-} from "lucide-react";
+import { TransactionTypeSwitch } from "../ui/TransactionTypeSwitch";
+import { MoneyInput } from "../ui/MoneyInput";
+import { X, AlertCircle, ArrowDown } from "lucide-react";
 
-interface AddTransactionModalProps {
+export interface AddTransactionModalProps {
   isOpen: boolean;
   onClose: () => void;
+  defaultType?: "EXPENSE" | "INCOME" | "TRANSFER";
 }
 
-export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProps) {
+export function AddTransactionModal({
+  isOpen,
+  onClose,
+  defaultType = "EXPENSE",
+}: AddTransactionModalProps) {
   const { wallets, categories, addTransaction, addTransfer } = useFinance();
 
-  const [activeTab, setActiveTab] = useState<"EXPENSE" | "INCOME" | "TRANSFER">("EXPENSE");
+  const [activeTab, setActiveTab] = useState<"EXPENSE" | "INCOME" | "TRANSFER">(
+    defaultType
+  );
   const [rawAmount, setRawAmount] = useState<string>("");
   const [walletId, setWalletId] = useState<string>("");
   const [destinationWalletId, setDestinationWalletId] = useState<string>("");
@@ -34,11 +33,24 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Sync default type when opened
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultType);
+      setErrorMsg(null);
+    }
+  }, [isOpen, defaultType]);
+
   // Set default wallet when wallets load
-  React.useEffect(() => {
+  useEffect(() => {
     if (wallets.length > 0) {
-      if (!walletId) setWalletId(wallets[0].id);
-      if (!destinationWalletId && wallets.length > 1) {
+      if (!walletId || !wallets.some((w) => w.id === walletId)) {
+        setWalletId(wallets[0].id);
+      }
+      if (
+        (!destinationWalletId || !wallets.some((w) => w.id === destinationWalletId)) &&
+        wallets.length > 1
+      ) {
         setDestinationWalletId(wallets[1].id);
       }
     }
@@ -48,32 +60,39 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
 
   const numericAmount = parseIDRInput(rawAmount);
 
-  // Filter categories by type
+  // Filter categories by selected type
   const filteredCategories = categories.filter((c) =>
-    activeTab === "TRANSFER" ? false : c.type === activeTab
+    activeTab === "TRANSFER" ? false : c.type === activeTab && !c.isDeleted
   );
+
+  const resetAndClose = () => {
+    setRawAmount("");
+    setNote("");
+    setErrorMsg(null);
+    onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
 
     if (numericAmount <= 0) {
-      setErrorMsg("Nominal harus lebih besar dari 0");
+      setErrorMsg("Nominal harus lebih besar dari Rp 0");
       return;
     }
 
     if (!walletId) {
-      setErrorMsg("Pilih dompet / wallet terlebih dahulu");
+      setErrorMsg("Pilih dompet / akun terlebih dahulu");
       return;
     }
 
     if (activeTab === "TRANSFER") {
       if (!destinationWalletId) {
-        setErrorMsg("Pilih wallet tujuan");
+        setErrorMsg("Pilih dompet tujuan transfer");
         return;
       }
       if (walletId === destinationWalletId) {
-        setErrorMsg("Wallet asal dan wallet tujuan tidak boleh sama");
+        setErrorMsg("Dompet asal dan tujuan tidak boleh sama");
         return;
       }
 
@@ -88,7 +107,7 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
         });
         resetAndClose();
       } catch (err: any) {
-        setErrorMsg(err.message || "Gagal menyimpan transfer");
+        setErrorMsg(err.message || "Gagal mencatat transfer");
       } finally {
         setIsSubmitting(false);
       }
@@ -112,128 +131,83 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
     }
   };
 
-  const resetAndClose = () => {
-    setRawAmount("");
-    setNote("");
-    setErrorMsg(null);
-    onClose();
-  };
+  // Submit button label according to DESIGN.md Section 34
+  let submitLabel = "Catat Pengeluaran";
+  if (activeTab === "INCOME") {
+    submitLabel = "Catat Pemasukan";
+  } else if (activeTab === "TRANSFER") {
+    submitLabel = "Simpan Transfer";
+  }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col max-h-[90vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/40 animate-fade-in">
+      <div className="bg-surface border border-border w-full max-w-lg rounded-xl shadow-lg flex flex-col max-h-[92vh] overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
-            Tambah Transaksi
-          </h2>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+          <div>
+            <h2 className="text-base font-semibold text-text-primary">
+              {activeTab === "TRANSFER"
+                ? "Pindah Saldo (Transfer Antar-Dompet)"
+                : "Catat Transaksi Baru"}
+            </h2>
+            <p className="text-xs text-text-secondary mt-0.5">
+              Tercatat seketika di buku kas lokal Anda
+            </p>
+          </div>
           <button
+            type="button"
             onClick={resetAndClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+            className="p-1 rounded-md text-text-tertiary hover:text-text-primary hover:bg-surface-muted"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Tab Selection */}
-        <div className="p-4 pb-0">
-          <div className="grid grid-cols-3 gap-1 bg-slate-100 dark:bg-slate-800/70 p-1 rounded-xl">
-            <button
-              type="button"
-              id="tab-expense"
-              onClick={() => {
-                setActiveTab("EXPENSE");
-                setCategoryId("");
-              }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "EXPENSE"
-                  ? "bg-rose-500 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <TrendingDown className="w-4 h-4" />
-              Pengeluaran
-            </button>
-            <button
-              type="button"
-              id="tab-income"
-              onClick={() => {
-                setActiveTab("INCOME");
-                setCategoryId("");
-              }}
-              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "INCOME"
-                  ? "bg-emerald-500 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <TrendingUp className="w-4 h-4" />
-              Pemasukan
-            </button>
-            <button
-              type="button"
-              id="tab-transfer"
-              onClick={() => setActiveTab("TRANSFER")}
-              className={`flex items-center justify-center gap-1.5 py-2.5 rounded-lg text-xs font-semibold transition-all ${
-                activeTab === "TRANSFER"
-                  ? "bg-sky-500 text-white shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <ArrowLeftRight className="w-4 h-4" />
-              Transfer
-            </button>
-          </div>
+        {/* Type Switcher (DESIGN.md Section 14) */}
+        <div className="px-5 pt-4">
+          <TransactionTypeSwitch
+            value={activeTab}
+            onChange={(t) => {
+              setActiveTab(t);
+              setCategoryId("");
+              setErrorMsg(null);
+            }}
+          />
         </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+        {/* Form Body (DESIGN.md Section 13: Order = Type -> Amount -> Wallet -> Category -> Date -> Note -> Save) */}
+        <form onSubmit={handleSubmit} className="px-5 py-4 space-y-4 overflow-y-auto flex-1">
           {errorMsg && (
-            <div className="flex items-center gap-2 p-3 text-xs rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-300">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+            <div className="flex items-start gap-2 p-2.5 text-xs rounded-md bg-danger-soft border border-danger/20 text-danger">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* Amount Input with big display */}
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              Nominal
-            </label>
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 font-bold text-lg text-slate-400">
-                Rp
-              </span>
-              <input
-                id="input-transaction-amount"
-                type="text"
-                inputMode="numeric"
-                placeholder="0"
-                value={rawAmount ? numericAmount.toLocaleString("id-ID") : ""}
-                onChange={(e) => setRawAmount(e.target.value)}
-                autoFocus
-                className="w-full pl-12 pr-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50 text-slate-900 dark:text-slate-100 font-bold text-2xl tracking-tight focus:outline-none focus:ring-2 focus:ring-sky-500"
-              />
-            </div>
-            {numericAmount > 0 && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Terbaca: <span className="font-semibold text-sky-600 dark:text-sky-400">{formatIDR(numericAmount)}</span>
-              </p>
-            )}
-          </div>
+          {/* Amount: MoneyInput (DESIGN.md Section 15) */}
+          <MoneyInput
+            value={rawAmount}
+            onChange={(val) => setRawAmount(val)}
+            autoFocus
+            label="Nominal Transaksi"
+            placeholder="0"
+          />
 
-          {/* Wallets selection */}
+          {/* Transfer visual flow (DESIGN.md Section 16) */}
           {activeTab === "TRANSFER" ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-3 p-3.5 rounded-lg bg-surface-muted/60 border border-border">
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Dari Wallet (Asal)
+                <label
+                  htmlFor="select-transfer-source"
+                  className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+                >
+                  Dompet Asal (Sumber Dana)
                 </label>
                 <select
                   id="select-transfer-source"
                   value={walletId}
                   onChange={(e) => setWalletId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
                 >
                   {wallets.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -242,15 +216,24 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
                   ))}
                 </select>
               </div>
+
+              {/* Arrow Indicator */}
+              <div className="flex justify-center text-text-tertiary">
+                <ArrowDown className="w-4 h-4" />
+              </div>
+
               <div>
-                <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                  Ke Wallet (Tujuan)
+                <label
+                  htmlFor="select-transfer-destination"
+                  className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+                >
+                  Dompet Tujuan (Penerima Dana)
                 </label>
                 <select
                   id="select-transfer-destination"
                   value={destinationWalletId}
                   onChange={(e) => setDestinationWalletId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
                 >
                   {wallets.map((w) => (
                     <option key={w.id} value={w.id}>
@@ -259,92 +242,118 @@ export function AddTransactionModal({ isOpen, onClose }: AddTransactionModalProp
                   ))}
                 </select>
               </div>
+
+              {/* Helper text according to DESIGN Section 16 */}
+              <p className="text-[11px] text-text-tertiary pt-1 italic">
+                Transfer antar-wallet tidak memengaruhi total pengeluaran.
+              </p>
             </div>
           ) : (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                Dompet / Akun
-              </label>
-              <select
-                id="select-transaction-wallet"
-                value={walletId}
-                onChange={(e) => setWalletId(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-              >
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+            /* Regular Income / Expense: Wallet + Category */
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label
+                  htmlFor="select-wallet"
+                  className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+                >
+                  Dompet / Akun <span className="text-expense">*</span>
+                </label>
+                <select
+                  id="select-wallet"
+                  value={walletId}
+                  onChange={(e) => setWalletId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
+                >
+                  {wallets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          {/* Categories selection (Income / Expense) */}
-          {activeTab !== "TRANSFER" && (
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-                Kategori
-              </label>
-              <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1 border border-slate-100 dark:border-slate-800 rounded-xl bg-slate-50/50 dark:bg-slate-800/30">
-                {filteredCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategoryId(cat.id === categoryId ? "" : cat.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                      categoryId === cat.id
-                        ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-sm"
-                        : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-slate-400"
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
+              <div>
+                <label
+                  htmlFor="select-category"
+                  className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+                >
+                  Kategori
+                </label>
+                <select
+                  id="select-category"
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
+                >
+                  <option value="">Tanpa Kategori</option>
+                  {filteredCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
           )}
 
-          {/* Date Picker */}
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              Tanggal Transaksi
-            </label>
-            <div className="relative">
+          {/* Date & Note (DESIGN.md Section 13) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="input-transaction-date"
+                className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+              >
+                Tanggal
+              </label>
               <input
                 id="input-transaction-date"
                 type="date"
                 value={transactionDate}
                 onChange={(e) => setTransactionDate(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="input-transaction-note"
+                className="block text-xs font-medium text-text-secondary uppercase tracking-wider mb-1"
+              >
+                Catatan (Opsional)
+              </label>
+              <input
+                id="input-transaction-note"
+                type="text"
+                placeholder="Contoh: Makan siang, Kopi..."
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                className="w-full px-3 py-2 rounded-md border border-border bg-surface text-text-primary text-xs sm:text-sm focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
-          {/* Notes */}
-          <div>
-            <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-              Catatan (Opsional)
-            </label>
-            <input
-              id="input-transaction-note"
-              type="text"
-              placeholder="Contoh: Makan siang nasi padang"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500"
-            />
-          </div>
-
-          {/* Submit button */}
-          <div className="pt-2">
+          {/* Actions: Save button with contextual label (DESIGN.md Section 34) */}
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-border mt-2">
             <button
-              id="btn-submit-transaction"
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-semibold text-sm shadow-md shadow-sky-500/20 active:scale-98 transition-all disabled:opacity-50"
+              type="button"
+              onClick={resetAndClose}
+              className="px-3.5 py-2 text-xs sm:text-sm font-medium rounded-md border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-muted"
             >
-              {isSubmitting ? "Menyimpan..." : "Simpan Transaksi"}
+              Batal
+            </button>
+            <button
+              type="submit"
+              id="btn-submit-transaction"
+              disabled={isSubmitting}
+              className={`px-4 py-2 text-xs sm:text-sm font-medium rounded-md text-white shadow-sm transition-all ${
+                activeTab === "INCOME"
+                  ? "bg-income hover:opacity-95"
+                  : activeTab === "EXPENSE"
+                  ? "bg-expense hover:opacity-95"
+                  : "bg-accent hover:opacity-95"
+              } disabled:opacity-50`}
+            >
+              {isSubmitting ? "Menyimpan..." : submitLabel}
             </button>
           </div>
         </form>
