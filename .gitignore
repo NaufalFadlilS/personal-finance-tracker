@@ -35,3 +35,6 @@ next-env.d.ts
 # prisma
 prisma/dev.db
 prisma/dev.db-journal
+
+# local design docs
+DESIGN_FinTrack_Anti_AI_Slop.md
